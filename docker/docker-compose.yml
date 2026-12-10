@@ -1,0 +1,73 @@
+services:
+  mariadb:
+    image: mariadb:latest
+    container_name: mariadb
+    env_file: ../.env
+    healthcheck:
+      test: [ "CMD", "healthcheck.sh", "--connect", "--innodb_initialized" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      MARIADB_ROOT_PASSWORD: ${PASSWORD_ROOT}
+      MARIADB_DATABASE: ${DATABASE_NAME}
+      MARIADB_USER: ${USER_NAME}
+      MARIADB_PASSWORD: ${PASSWORD_USER}
+    expose:
+      - 3306
+    volumes:
+      - ./mariadb/maria.cnf:/etc/mysql/mariadb.conf.d/maria.cnf:ro
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - tranc-net
+    deploy:
+      restart_policy:
+        condition: on-failure
+
+  nextjs:
+    build:
+      context: ..
+      dockerfile: docker/node/Dockerfile
+    image: nextjs
+    container_name: nextjs_ft_transcendence
+    expose:
+      - 3000
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    deploy:
+      restart_policy:
+        condition: on-failure
+    env_file: ../.env
+    environment:
+      - AUTH_URL=${AUTH_URL}
+      - AUTH_TRUST_HOST=${AUTH_TRUST_HOST}
+    volumes:
+      - ..:/ft_transdance
+      - /ft_transdance/node_modules
+      - /ft_transdance/.next
+    networks:
+      - tranc-net
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    image: nginx
+    container_name: nginx
+    ports:
+      - "8443:443"
+    networks:
+      - tranc-net
+    depends_on:
+      - mariadb
+      - nextjs
+    restart: on-failure
+
+volumes:
+  mariadb_data:
+
+networks:
+  tranc-net:
+    name: tranc-net
+    driver: bridge

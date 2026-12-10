@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model chat_messages {
+  id                                     BigInt    @id @default(autoincrement())
+  sender_id                              String    @db.Char(36)
+  receiver_id                            String?   @db.Char(36)
+  message_text                           String    @db.Text
+  is_read                                Boolean?  @default(false)
+  status                                 String?   @db.Text
+  created_at                             DateTime? @default(now()) @db.Timestamp(0)
+  users_chat_messages_receiver_idTousers users?    @relation("chat_messages_receiver_idTousers", fields: [receiver_id], references: [id], onDelete: Cascade, map: "fk_chat_receiver")
+  users_chat_messages_sender_idTousers   users     @relation("chat_messages_sender_idTousers", fields: [sender_id], references: [id], onDelete: Cascade, map: "fk_chat_sender")
+  @@index([created_at], map: "idx_chat_messages_timestamp")
+  @@index([receiver_id], map: "receiver_id")
+  @@index([sender_id], map: "sender_id")
+}
+
+model users {
+  id               String    @id @default(uuid()) @db.Char(36)
+  name             String?
+  firstName        String?   @map("first_name") @db.VarChar(50)
+  lastName         String?   @map("last_name") @db.VarChar(50)
+  userName         String?   @unique @map("user_name") @db.VarChar(30)
+  language         String    @default("ENGLISH") @db.VarChar(50)
+  address          String?   @db.VarChar(150)
+  email            String    @unique @db.VarChar(100)
+  emailVerified    DateTime? @map("email_verified")
+  passwordHash     String?   @map("password_hash") @db.VarChar(255)
+  phoneNumber      String?   @map("phone_number") @db.VarChar(25)
+  country          String?   @db.VarChar(50)
+  city             String?   @db.VarChar(50)
+  age              Int?
+  status           UserStatusType @default(STUDENT)
+  institutionOrJob String?   @map("institution_or_job") @db.VarChar(100)
+  avatarUrl        String    @default("/images/profile-default.jpg") @map("avatar_url") @db.VarChar(255)
+  profileCover     String    @default("/images/profile-banner.png") @map("profile_cover") @db.VarChar(255)
+  profileCompleted Boolean   @default(false) @map("profile_completed")
+  twoFauth         Boolean   @default(false) @map("two_fauth")
+  isOnline         Boolean   @default(false) @map("is_online")
+  googleId         String?   @unique
+  twoFAvalid       Boolean   @default(false) @map("two_fa_valid")
+  bio              String?   @db.VarChar(255)
+  location         String?   @db.VarChar(150)
+  lastSeenAt       DateTime? @map("last_seen_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  emailOtpChallenges EmailOtpChallenge[]
+  sessions           Session[] @relation("HostedSessions")
+  participations SessionParticipant[]
+  reviews        SessionReview[]
+  userSkills   user_skills[]
+  activityLogs activity_logs[]
+  apiKeys ApiKeys[]
+  chat_messages_chat_messages_receiver_idTousers chat_messages[] @relation("chat_messages_receiver_idTousers")
+  chat_messages_chat_messages_sender_idTousers chat_messages[] @relation("chat_messages_sender_idTousers")
+  receivedConnections Connection[] @relation("Connection_receiverIdTousers")
+  sentConnections Connection[] @relation("Connection_senderIdTousers")
+  quizzes       quizzes[]
+  quiz_attempts quiz_attempts[]
+  notifications Notification[]
+  posts            Post[]
+  likes            PostLike[]
+  comments         PostComment[]
+  @@map("users")
+}
+
+
+
+
+model EmailVerification {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  codeHash  String
+  passwordHash String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+
+model EmailOtpChallenge {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @db.Char(36) @map("user_id")
+  code  String    @db.VarChar(64) @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  user users @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("email_otp_challenges")
+}
+
+
+model Session {
+  id            Int      @id @default(autoincrement())
+  title         String   @db.VarChar(150)
+  topic         String   @db.Text
+  description   String?  @db.Text
+  mode          String   @default("online")
+  location      String?  @db.VarChar(255)
+  date          String
+  time          String
+  endTime       String?
+  capacity      Int?
+  status        String   @default("UPCOMING")
+  isPrivate     Boolean  @default(false)
+  invitees      String?  @db.Text
+  documentUrl   String?  @db.VarChar(255)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+  hostId String @db.Char(36)
+  host   users  @relation("HostedSessions", fields: [hostId], references: [id], onDelete: Cascade)
+  participants    SessionParticipant[]
+  reviews         SessionReview[]
+  @@index([hostId])
+}
+
+model SessionParticipant {
+  id        Int      @id @default(autoincrement())
+  sessionId Int
+  userId    String   @db.Char(36)
+  joinedAt  DateTime @default(now())
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    users   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([sessionId, userId])
+}
+
+model SessionReview {
+  id        Int      @id @default(autoincrement())
+  sessionId Int
+  userId    String   @db.Char(36)
+  rating    Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    users   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([sessionId, userId])
+}
+
+model user_skills {
+  id                Int      @id @default(autoincrement())
+  userId            String   @map("user_id") @db.Char(36)
+  skillName         String   @map("skill_name") @db.VarChar(255)
+  proficiencyStars  Int      @default(0) @map("proficiency_stars")
+  YearsOfExperience Int      @default(0) @map("Years_of_Experience")
+  skillStatus       String   @default("active") @map("skill_status")
+  createdAt         DateTime @default(now()) @map("created_at")
+  user              users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, skillName])
+  @@map("user_skills")
+}
+
+model activity_logs {
+  id          Int            @id @default(autoincrement())
+  userId      String         @map("user_id") @db.Char(36)
+  action      ActivityAction
+  description String         @db.Text
+  entityType String? @map("entity_type") @db.VarChar(50)
+  entityId   String? @map("entity_id") @db.VarChar(36)
+  createdAt DateTime @default(now()) @map("created_at")
+  user users @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+model quiz_attempts {
+  id           Int       @id @default(autoincrement())
+  quiz_id      String    @db.VarChar(36)
+  user_id      String    @db.Char(36)
+  user_answers String    @db.LongText
+  score        Int?      @default(0)
+  submitted_at DateTime? @default(now()) @db.Timestamp(0)
+  quizzes      quizzes   @relation(fields: [quiz_id], references: [id], onDelete: Cascade, map: "fk_attempt_quiz")
+  users        users     @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "fk_attempt_user")
+}
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @db.Char(36)
+  type      String   @db.VarChar(50)
+  message   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model quizzes {
+  id                String          @id @default(uuid()) @db.VarChar(36)
+  creator_id        String          @db.Char(36)
+  questions_payload String          @db.LongText
+  QuizTitle         String          @default("Quiz") @db.VarChar(255)
+  right_answers     String?         @db.LongText
+  ai_feedback       String?         @db.Text
+  deleted           Int             @default(0)
+  created_at        DateTime?       @default(now()) @db.Timestamp(0)
+  quiz_attempts     quiz_attempts[]
+  users             users           @relation(fields: [creator_id], references: [id], onDelete: Cascade, map: "fk_quiz_creator")
+  @@index([creator_id], map: "creator_id")
+}
+
+model Connection {
+  id         String            @id @default(dbgenerated("(uuid())"))
+  senderId   String            @db.Char(36)
+  receiverId String            @db.Char(36)
+  status     Connection_status @default(PENDING)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @default(now()) @updatedAt
+  sender   users @relation("Connection_senderIdTousers", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver users @relation("Connection_receiverIdTousers", fields: [receiverId], references: [id], onDelete: Cascade)
+  @@unique([senderId, receiverId])
+  @@index([receiverId])
+  @@index([senderId])
+}
+
+model ApiKeys {
+  id           String    @id @default(dbgenerated("(uuid())")) @db.VarChar(36)
+  RawKey       String    @unique(map: "key") @db.VarChar(255)
+  HashKey      String    @unique(map: "HashKey") @db.VarChar(255)
+  PrefixKey    String    @db.VarChar(255)
+  userID       String    @db.Char(36)
+  ValidKey     Int       @default(1)
+  created_at   DateTime  @default(now()) @db.Date
+  expired_date DateTime? @db.Date
+  nameKey      String    @default("ApiKey") @db.VarChar(255)
+  users        users     @relation(fields: [userID], references: [id], onDelete: Cascade, map: "fk_user_id")
+  @@index([userID], map: "fk_user_id")
+}
+
+enum UserStatusType {
+  STUDENT
+  EMPLOYEE
+}
+
+enum ActivityAction {
+  LOGIN
+  LOGOUT
+  CREATE_SESSION
+  UPDATE_SESSION
+  DELETE_SESSION
+  HIDE_SESSION
+  JOIN_SESSION
+  LEAVE_SESSION
+  UPDATE_PROFILE
+  ADD_FRIEND
+  REMOVE_FRIEND
+}
+
+enum skills_type {
+  TECHNICAL
+  SOFT
+}
+
+enum Connection_status {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REMOVED
+}
+
+model Post {
+  id        String        @id @default(cuid())
+  content   String        @db.Text
+  image     String?       @db.LongText
+  tags      Json?         
+  createdAt DateTime      @default(now())
+  authorId  String
+  author    users          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes     PostLike[]
+  comments  PostComment[]
+  @@index([authorId])
+  @@index([createdAt])
+}
+
+model PostLike {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      users     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([postId, userId])
+}
+
+model PostComment {
+  id        String   @id @default(cuid())
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    users     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  @@index([postId])
+}
